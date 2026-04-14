@@ -2,25 +2,24 @@
 include 'config.php';
 session_start();
 
-// Proteksi: Jika belum login, tendang ke login.php
+// Proteksi Login
 if (!isset($_SESSION['username'])) {
     header("Location: login.php");
     exit();
 }
 
-// Ambil data statistik untuk Dashboard
-// 1. Jumlah Transaksi Hari Ini
-$tanggal_hari_ini = date('Y-m-d');
-$query_today = mysqli_query($conn, "SELECT COUNT(*) as total FROM transaksi WHERE DATE(tgl_transaksi) = '$tanggal_hari_ini'");
-$data_today = mysqli_fetch_assoc($query_today);
+// Ambil jumlah transaksi per hari ini
+$today = date('Y-m-d');
+$query_today = "SELECT COUNT(*) as total FROM transaksi WHERE tgl_transaksi = '$today'";
+$res_today = mysqli_query($conn, $query_today);
+$data_today = mysqli_fetch_assoc($res_today);
+$jumlah_transaksi = $data_today['total'];
 
-// 2. Total Jenis Motor
-$query_motor = mysqli_query($conn, "SELECT COUNT(*) as total FROM motor");
-$data_motor = mysqli_fetch_assoc($query_motor);
-
-// 3. Total Pembeli
-$query_pembeli = mysqli_query($conn, "SELECT COUNT(*) as total FROM pembeli");
-$data_pembeli = mysqli_fetch_assoc($query_pembeli);
+// Ambil total seluruh transaksi untuk statistik tambahan
+$query_all = "SELECT SUM(total_bayar) as total_duit FROM transaksi";
+$res_all = mysqli_query($conn, $query_all);
+$data_all = mysqli_fetch_assoc($res_all);
+$total_pendapatan = $data_all['total_duit'] ?? 0;
 ?>
 
 <!DOCTYPE html>
@@ -28,206 +27,213 @@ $data_pembeli = mysqli_fetch_assoc($query_pembeli);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flight Deck - Dashboard Penjualan</title>
+    <title>Command Center - Red Squadron</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
         :root {
-            --plane-white: #f5f6fa;
-            --cockpit-grey: #2c3e50;
-            --sky-blue: #3498db;
-            --metal-grey: #7f8c8d;
+            --primary-red: #ff0000;
+            --dark-red: #8b0000;
+            --sidebar-bg: rgba(15, 0, 0, 0.95);
         }
 
         body {
-            background-color: #dcdde1;
+            background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.9)), 
+                        url('https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=1350&q=80');
+            background-size: cover;
+            background-attachment: fixed;
             font-family: 'Roboto', sans-serif;
+            color: white;
             margin: 0;
-            display: flex;
+            overflow-x: hidden;
         }
 
-        /* Sidebar Style - Navigasi Pesawat */
+        /* --- SIDEBAR STYLE --- */
         .sidebar {
-            width: 260px;
             height: 100vh;
-            background: var(--cockpit-grey);
-            color: white;
+            width: 260px;
             position: fixed;
+            left: 0;
+            top: 0;
+            background: var(--sidebar-bg);
+            border-right: 2px solid var(--dark-red);
             padding-top: 20px;
-            border-right: 5px solid var(--metal-grey);
+            transition: 0.3s;
+            z-index: 100;
         }
 
         .sidebar-header {
-            text-align: center;
             padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid var(--dark-red);
+            margin-bottom: 20px;
+        }
+
+        .sidebar-header h3 {
             font-family: 'Orbitron', sans-serif;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            color: var(--primary-red);
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px var(--primary-red);
         }
 
         .nav-link {
-            color: var(--plane-white);
+            color: rgba(255,255,255,0.7);
             padding: 15px 25px;
             display: flex;
             align-items: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
             transition: 0.3s;
-            text-decoration: none;
-            font-weight: 500;
             border-left: 4px solid transparent;
         }
 
-        .nav-link i { margin-right: 15px; font-size: 1.2rem; }
+        .nav-link i { font-size: 1.2rem; margin-right: 15px; }
 
         .nav-link:hover, .nav-link.active {
-            background: rgba(52, 152, 219, 0.2);
-            border-left: 4px solid var(--sky-blue);
-            color: var(--sky-blue);
-        }
-
-        .logout-btn {
-            position: absolute;
-            bottom: 0;
-            width: 100%;
-            background: #c0392b;
-            padding: 15px;
-            text-align: center;
             color: white;
-            text-decoration: none;
-            font-weight: bold;
+            background: rgba(255, 0, 0, 0.1);
+            border-left: 4px solid var(--primary-red);
         }
 
-        /* Main Content */
+        /* --- MAIN CONTENT --- */
         .main-content {
             margin-left: 260px;
-            width: 100%;
             padding: 40px;
         }
 
-        .top-bar {
-            background: var(--plane-white);
-            padding: 15px 30px;
-            border-radius: 15px;
-            margin-bottom: 30px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .welcome-text h4 { font-family: 'Orbitron', sans-serif; margin: 0; color: var(--cockpit-grey); }
-
-        /* Dashboard Cards ala Instrumen Pesawat */
-        .stat-card {
-            background: var(--plane-white);
+        .glass-card {
+            background: rgba(20, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
             border-radius: 20px;
-            padding: 25px;
-            border-bottom: 5px solid var(--sky-blue);
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border: 1px solid var(--dark-red);
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .stat-card {
+            border-left: 5px solid var(--primary-red);
             transition: 0.3s;
+        }
+
+        .stat-card:hover { transform: translateY(-5px); box-shadow: 0 0 20px var(--dark-red); }
+
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            color: var(--primary-red);
+            text-shadow: 0 0 15px var(--primary-red);
+        }
+
+        /* Radar Effect Decoration */
+        .radar-box {
+            width: 100px; height: 100px;
+            border: 2px solid var(--primary-red);
+            border-radius: 50%;
+            margin: 20px auto;
             position: relative;
-            overflow: hidden;
+            opacity: 0.5;
         }
+        .radar-box::after {
+            content: "";
+            width: 100%; height: 2px;
+            background: var(--primary-red);
+            position: absolute; top: 50%;
+            animation: rotateRadar 3s linear infinite;
+        }
+        @keyframes rotateRadar { to { transform: rotate(360deg); } }
 
-        .stat-card:hover { transform: translateY(-5px); }
-
-        .stat-card i {
+        .logout-btn {
             position: absolute;
-            right: -10px;
-            bottom: -10px;
-            font-size: 5rem;
-            color: rgba(52, 152, 219, 0.1);
-        }
-
-        .stat-label { color: var(--metal-grey); font-weight: bold; text-transform: uppercase; font-size: 0.8rem; }
-        .stat-value { font-family: 'Orbitron', sans-serif; font-size: 2rem; color: var(--cockpit-grey); }
-
-        .badge-today {
-            background: #27ae60;
-            color: white;
-            padding: 5px 12px;
-            border-radius: 10px;
-            font-size: 0.7rem;
-            vertical-align: middle;
+            bottom: 20px;
+            width: 100%;
+            padding: 0 20px;
         }
     </style>
 </head>
 <body>
 
-    <div class="sidebar">
-        <div class="sidebar-header">
-            <h4>✈ AERO MOTO</h4>
-            <small style="font-size: 0.6rem; opacity: 0.6;">FLIGHT CONTROL SYSTEM</small>
-        </div>
-        <nav class="mt-4">
-            <a href="dashboard.php" class="nav-link active">
-                <i class="bi bi-speedometer2"></i> Dashboard
-            </a>
-            <a href="jenis_motor.php" class="nav-link">
-                <i class="bi bi-motorcycle"></i> Jenis Motor
-            </a>
-            <a href="data_pembeli.php" class="nav-link">
-                <i class="bi bi-people"></i> Data Pembeli
-            </a>
-            <a href="transaksi.php" class="nav-link">
-                <i class="bi bi-cash-stack"></i> Transaksi
-            </a>
-        </nav>
-        <a href="logout.php" class="logout-btn" onclick="return confirm('Apakah anda ingin mendarat (Logout)?')">
-            <i class="bi bi-box-arrow-right"></i> LOGOUT
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h3>RED SQUADRON</h3>
+        <p class="small text-muted">Active Pilot: <?= $_SESSION['username']; ?></p>
+    </div>
+    
+    <nav>
+        <a href="dashboard.php" class="nav-link active">
+            <i class="bi bi-speedometer2"></i> DASHBOARD
+        </a>
+        <a href="jenis_motor.php" class="nav-link">
+            <i class="bi bi-bicycle"></i> JENIS MOTOR
+        </a>
+        <a href="data_pembeli.php" class="nav-link">
+            <i class="bi bi-people"></i> DATA PEMBELI
+        </a>
+        <a href="data_transaksi.php" class="nav-link">
+            <i class="bi bi-receipt-cutoff"></i> TRANSAKSI
+        </a>
+    </nav>
+
+    <div class="logout-btn">
+        <a href="logout.php" class="btn btn-outline-danger w-100 btn-sm">
+            <i class="bi bi-power"></i> LOGOUT SYSTEM
         </a>
     </div>
+</div>
 
-    <div class="main-content">
-        <div class="top-bar">
-            <div class="welcome-text">
-                <h4>COMMANDER DASHBOARD</h4>
-                <p class="text-muted small mb-0">Status: <span class="text-success">● Ready to Fly</span> | Unit: Motor Sales Division</p>
-            </div>
-            <div class="user-profile">
-                <span class="fw-bold">Pilot: <?= $_SESSION['username']; ?></span>
-                <i class="bi bi-person-circle ms-2 fs-4"></i>
+<div class="main-content">
+    <div class="container-fluid">
+        <div class="row mb-4">
+            <div class="col-12">
+                <h2 style="font-family: 'Orbitron'; letter-spacing: 2px;">COMMAND CENTER</h2>
+                <hr style="border-color: var(--dark-red); opacity: 0.5;">
             </div>
         </div>
 
         <div class="row g-4">
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="stat-label">Daily Flights (Transaksi Hari Ini)</div>
-                    <div class="stat-value">
-                        <?= $data_today['total']; ?> 
-                        <span class="badge-today">Live</span>
+            <div class="col-md-6 col-xl-4">
+                <div class="glass-card stat-card">
+                    <h5 class="text-uppercase small fw-bold">Daily Missions (Today)</h5>
+                    <div class="d-flex align-items-center justify-content-between mt-3">
+                        <div class="stat-value"><?= $jumlah_transaksi; ?></div>
+                        <i class="bi bi-graph-up-arrow text-danger fs-1"></i>
                     </div>
-                    <i class="bi bi-graph-up-arrow"></i>
+                    <p class="text-muted mb-0">Total unit terjual hari ini</p>
                 </div>
             </div>
 
-            <div class="col-md-4">
-                <div class="stat-card" style="border-bottom-color: var(--metal-grey);">
-                    <div class="stat-label">Hangar Stock (Jenis Motor)</div>
-                    <div class="stat-value"><?= $data_motor['total']; ?></div>
-                    <i class="bi bi-archive"></i>
+            <div class="col-md-6 col-xl-4">
+                <div class="glass-card stat-card" style="border-left-color: #2ecc71;">
+                    <h5 class="text-uppercase small fw-bold">Total Credit (Revenue)</h5>
+                    <div class="d-flex align-items-center justify-content-between mt-3">
+                        <div class="stat-value" style="color: #2ecc71; text-shadow: 0 0 15px #2ecc71; font-size: 1.8rem;">
+                            Rp <?= number_format($total_pendapatan, 0, ',', '.'); ?>
+                        </div>
+                    </div>
+                    <p class="text-muted mb-0">Akumulasi seluruh penjualan</p>
                 </div>
             </div>
 
-            <div class="col-md-4">
-                <div class="stat-card" style="border-bottom-color: #f39c12;">
-                    <div class="stat-label">Registered Passenger (Pembeli)</div>
-                    <div class="stat-value"><?= $data_pembeli['total']; ?></div>
-                    <i class="bi bi-person-check"></i>
+            <div class="col-md-12 col-xl-4">
+                <div class="glass-card text-center">
+                    <h5 class="text-uppercase small fw-bold">Airspace Scanner</h5>
+                    <div class="radar-box"></div>
+                    <p class="small text-danger fw-bold mb-0">SYSTEM SECURE</p>
                 </div>
             </div>
         </div>
 
-        <div class="row mt-5">
+        <div class="row mt-4">
             <div class="col-12">
-                <div class="stat-card" style="border-bottom: none; border-left: 5px solid var(--sky-blue);">
-                    <h5 class="fw-bold mb-3"><i class="bi bi-info-circle me-2"></i>Flight Status Information</h5>
-                    <p>Selamat datang di sistem kendali penjualan <strong>Aero Moto</strong>. Gunakan navigasi di sebelah kiri untuk mengelola armada motor, data pembeli, dan rekaman transaksi penjualan.</p>
+                <div class="glass-card" style="border-left: 8px solid var(--primary-red);">
+                    <h4>Welcome back, Kapten <?= $_SESSION['username']; ?>!</h4>
+                    <p class="mb-0 text-muted">Semua sistem Aero Sales Pro dalam kondisi optimal. Gunakan navigasi di sebelah kiri untuk mengelola unit motor, data pembeli, atau melihat riwayat log misi.</p>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
