@@ -1,5 +1,5 @@
 <?php
-// --- SENSOR DETEKSI ERROR (PENTING AGAR TIDAK KOSONG) ---
+// --- SENSOR DETEKSI ERROR ---
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
@@ -7,21 +7,25 @@ error_reporting(E_ALL);
 include 'config.php';
 session_start();
 
-// Proteksi Sesi Login
 if (!isset($_SESSION['username'])) {
     header("Location: login.php");
     exit();
 }
 
 $status_msg = "";
+$show_success = false;
 
-// --- PROSES INPUT MISI BARU (CREATE) ---
+// Cek jika ada parameter status dari URL (setelah redirect)
+if (isset($_GET['status']) && $_GET['status'] == 'success') {
+    $show_success = true;
+}
+
+// --- PROSES INPUT MISI BARU ---
 if (isset($_POST['tambah_misi'])) {
     $id_motor   = mysqli_real_escape_string($conn, $_POST['id_motor']);
     $id_pembeli = mysqli_real_escape_string($conn, $_POST['id_pembeli']);
     $tgl        = mysqli_real_escape_string($conn, $_POST['tgl_transaksi']);
 
-    // Ambil harga motor secara otomatis dari database
     $query_harga = mysqli_query($conn, "SELECT harga_motor FROM motor WHERE id_motor = '$id_motor'");
     $data_harga  = mysqli_fetch_assoc($query_harga);
     
@@ -31,6 +35,7 @@ if (isset($_POST['tambah_misi'])) {
                                        VALUES ('$id_motor', '$id_pembeli', '$tgl', '$total_bayar')");
         
         if ($insert) {
+            // Redirect dengan parameter status untuk memicu SweetAlert
             header("Location: data_transaksi.php?status=success");
             exit();
         } else {
@@ -41,15 +46,15 @@ if (isset($_POST['tambah_misi'])) {
     }
 }
 
-// --- PROSES PENGHAPUSAN LOG (DELETE) ---
+// --- PROSES PENGHAPUSAN LOG ---
 if (isset($_GET['hapus'])) {
     $id_hapus = $_GET['hapus'];
     mysqli_query($conn, "DELETE FROM transaksi WHERE id_transaksi = '$id_hapus'");
-    header("Location: data_transaksi.php");
+    header("Location: data_transaksi.php?status=deleted");
     exit();
 }
 
-// Ambil Data untuk List Dropdown & Tabel
+// Ambil Data
 $motor_list   = mysqli_query($conn, "SELECT * FROM motor ORDER BY nama_motor ASC");
 $pembeli_list = mysqli_query($conn, "SELECT * FROM pembeli ORDER BY nama_pembeli ASC");
 $misi_logs    = mysqli_query($conn, "SELECT transaksi.*, motor.nama_motor, pembeli.nama_pembeli 
@@ -68,6 +73,8 @@ $misi_logs    = mysqli_query($conn, "SELECT transaksi.*, motor.nama_motor, pembe
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://cdn.jsdelivr.net/npm/@sweetalert2/theme-dark@4/dark.css" rel="stylesheet">
+    
     <style>
         body {
             background: #0a0a0a;
@@ -148,11 +155,6 @@ $misi_logs    = mysqli_query($conn, "SELECT transaksi.*, motor.nama_motor, pembe
             animation: radar-spin 3s linear infinite;
         }
         @keyframes radar-spin { to { transform: rotate(360deg); } }
-
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 5px; }
-        ::-webkit-scrollbar-track { background: #000; }
-        ::-webkit-scrollbar-thumb { background: #8b0000; }
     </style>
 </head>
 <body>
@@ -198,4 +200,113 @@ $misi_logs    = mysqli_query($conn, "SELECT transaksi.*, motor.nama_motor, pembe
 
                     <button type="submit" name="tambah_misi" class="btn btn-red w-100 py-3 mt-3">
                         ENGAGE MISSION [+]
-                    </button
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="glass-panel">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>Mission Logs</h2>
+                    <a href="dashboard.php" class="btn btn-outline-danger btn-sm px-4">
+                        <i class="bi bi-speedometer2 me-2"></i>COCKPIT
+                    </a>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr class="text-center">
+                                <th>DATE</th>
+                                <th>UNIT</th>
+                                <th>PILOT</th>
+                                <th>CREDITS</th>
+                                <th>CMD</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if(mysqli_num_rows($misi_logs) > 0): ?>
+                                <?php while($row = mysqli_fetch_assoc($misi_logs)): ?>
+                                <tr class="text-center">
+                                    <td class="small opacity-75"><?= $row['tgl_transaksi']; ?></td>
+                                    <td class="text-start fw-bold text-danger"><?= $row['nama_motor']; ?></td>
+                                    <td class="text-start"><?= $row['nama_pembeli']; ?></td>
+                                    <td class="text-warning fw-bold">Rp <?= number_format($row['total_bayar'], 0, ',', '.'); ?></td>
+                                    <td>
+                                        <a href="?hapus=<?= $row['id_transaksi']; ?>" 
+                                           class="btn btn-sm btn-outline-danger btn-delete" 
+                                           data-id="<?= $row['id_transaksi']; ?>">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                <?php endwhile; ?>
+                            <?php else: ?>
+                                <tr><td colspan="5" class="text-center p-5 text-muted small">NO MISSIONS RECORDED.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+    // 1. Efek Berhasil Tambah Data
+    <?php if ($show_success): ?>
+        Swal.fire({
+            title: 'MISSION ENGAGED!',
+            text: 'Transaction successfully logged into the database.',
+            icon: 'success',
+            background: '#0f0000',
+            color: '#fff',
+            confirmButtonColor: '#ff0000',
+            iconColor: '#ff0000'
+        });
+    <?php endif; ?>
+
+    // 2. Efek Setelah Hapus
+    <?php if (isset($_GET['status']) && $_GET['status'] == 'deleted'): ?>
+        Swal.fire({
+            title: 'LOG ERASED!',
+            text: 'Mission data has been permanently deleted.',
+            icon: 'info',
+            background: '#0f0000',
+            color: '#fff',
+            confirmButtonColor: '#ff0000'
+        });
+    <?php endif; ?>
+
+    // 3. Konfirmasi Hapus Gahar
+    const deleteButtons = document.querySelectorAll('.btn-delete');
+    deleteButtons.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const id = this.getAttribute('data-id');
+            
+            Swal.fire({
+                title: 'ERASE LOG?',
+                text: "This mission record will be destroyed forever!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ff0000',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'YES, ERASE IT!',
+                background: '#0f0000',
+                color: '#fff'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.href = `data_transaksi.php?hapus=${id}`;
+                }
+            })
+        });
+    });
+</script>
+
+</body>
+</html>

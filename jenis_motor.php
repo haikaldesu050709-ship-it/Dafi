@@ -18,80 +18,133 @@ $result = mysqli_query($conn, $query);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hangar Inventory - Jenis Motor</title>
+    <title>Hangar Inventory - Red Squadron</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
+        :root {
+            --primary-red: #ff0000;
+            --dark-red: #8b0000;
+        }
+
         body {
-            background-color: #dcdde1; /* Abu-abu metalik pesawat */
+            background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), 
+                        url('https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=1350&q=80');
+            background-size: cover;
+            background-attachment: fixed;
             font-family: 'Roboto', sans-serif;
-            padding: 40px;
+            color: white;
+            padding: 40px 20px;
         }
 
         .hangar-card {
-            background: #f5f6fa;
+            background: rgba(20, 0, 0, 0.85);
+            backdrop-filter: blur(15px);
             border-radius: 20px;
-            border-left: 10px solid #2c3e50;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
-            padding: 30px;
-            max-width: 1000px;
+            border-left: 10px solid var(--primary-red);
+            border-right: 2px solid var(--dark-red);
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+            padding: 40px;
+            max-width: 1100px;
             margin: auto;
+            position: relative;
+            z-index: 2;
         }
 
         h2 {
             font-family: 'Orbitron', sans-serif;
-            color: #2c3e50;
-            letter-spacing: 2px;
-            margin-bottom: 30px;
-            border-bottom: 2px solid #3498db;
-            display: inline-block;
-            padding-bottom: 10px;
+            color: var(--primary-red);
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(255, 0, 0, 0.6);
+            border-bottom: 2px solid var(--dark-red);
+            padding-bottom: 15px;
+            text-transform: uppercase;
         }
 
         .table {
-            background: white;
-            border-radius: 15px;
-            overflow: hidden;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            color: white;
+            border-color: rgba(139, 0, 0, 0.3);
+            margin-top: 20px;
         }
 
         .table thead {
-            background: #2c3e50;
-            color: white;
+            background: rgba(139, 0, 0, 0.6);
+            font-family: 'Orbitron', sans-serif;
+            color: #ff4757;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+        }
+
+        .table tbody tr {
+            transition: 0.3s;
+            border-bottom: 1px solid rgba(139, 0, 0, 0.2);
+        }
+
+        .table tbody tr:hover {
+            background: rgba(255, 0, 0, 0.1);
         }
 
         .badge-tipe {
-            background: #3498db;
+            background: var(--dark-red);
             color: white;
-            border-radius: 10px;
+            border: 1px solid var(--primary-red);
+            border-radius: 5px;
             padding: 5px 12px;
-            font-size: 0.8rem;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
         }
 
         .btn-action {
-            border-radius: 10px;
+            border-radius: 8px;
             font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.75rem;
             transition: 0.3s;
+            font-family: 'Orbitron', sans-serif;
         }
 
         .btn-add {
-            background: #2c3e50;
+            background: linear-gradient(45deg, var(--dark-red), var(--primary-red));
             color: white;
-            margin-bottom: 20px;
+            border: none;
+            padding: 12px 25px;
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.4);
         }
 
         .btn-add:hover {
-            background: #34495e;
-            color: #3498db;
+            transform: translateY(-3px);
+            box-shadow: 0 0 25px var(--primary-red);
+            color: white;
         }
 
-        .back-link {
+        .btn-dashboard {
+            border: 1px solid var(--primary-red);
+            color: var(--primary-red);
             text-decoration: none;
+        }
+
+        .btn-dashboard:hover {
+            background: var(--primary-red);
+            color: white;
+        }
+
+        .price-text {
+            color: #2ecc71; /* Hijau neon untuk harga agar kontras */
+            text-shadow: 0 0 5px rgba(46, 204, 113, 0.4);
+        }
+
+        .logout-link {
             color: #7f8c8d;
-            font-weight: bold;
-            display: block;
-            margin-top: 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            text-decoration: none;
+            transition: 0.3s;
+        }
+
+        .logout-link:hover {
+            color: var(--primary-red);
+            text-shadow: 0 0 10px var(--primary-red);
         }
     </style>
 </head>
@@ -99,41 +152,43 @@ $result = mysqli_query($conn, $query);
 
 <div class="hangar-card">
     <div class="d-flex justify-content-between align-items-center">
-        <h2><i class="bi bi-airplane-engines me-2"></i>MOTO HANGAR STOCK</h2>
-        <a href="dashboard.php" class="btn btn-outline-secondary btn-action">
-            <i class="bi bi-speedometer2"></i> Dashboard
+        <h2><i class="bi bi-bicycle me-3"></i>UNIT INVENTORY</h2>
+        <a href="dashboard.php" class="btn btn-dashboard btn-action">
+            <i class="bi bi-speedometer2 me-2"></i> Cockpit
         </a>
     </div>
 
-    <p class="text-muted small">Status: Fleet Inventory Update Ready</p>
+    <p class="text-danger small fw-bold mt-2">SYSTEM STATUS: ALL UNITS ARMED & READY</p>
 
-    <a href="tambah_motor.php" class="btn btn-add btn-action">
-        <i class="bi bi-plus-circle me-2"></i>Add New Aircraft (Motor)
+    <a href="tambah_motor.php" class="btn btn-add btn-action mt-3">
+        <i class="bi bi-plus-lg me-2"></i>Deploy New Unit
     </a>
 
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
+    <div class="table-responsive mt-4">
+        <table class="table align-middle">
             <thead>
                 <tr class="text-center">
                     <th>ID</th>
-                    <th>Motor Model</th>
-                    <th>Type</th>
-                    <th>Release Year</th>
-                    <th>Price (IDR)</th>
-                    <th>Action</th>
+                    <th>Model Name</th>
+                    <th>Type Class</th>
+                    <th>Year</th>
+                    <th>Price</th>
+                    <th>Command</th>
                 </tr>
             </thead>
             <tbody>
                 <?php while($row = mysqli_fetch_assoc($result)): ?>
                 <tr class="text-center">
-                    <td class="fw-bold text-muted">#<?= $row['id_motor']; ?></td>
-                    <td class="fw-bold"><?= $row['nama_motor']; ?></td>
+                    <td class="text-danger fw-bold" style="font-family: 'Orbitron';">#<?= $row['id_motor']; ?></td>
+                    <td class="fw-bold fs-5"><?= $row['nama_motor']; ?></td>
                     <td><span class="badge-tipe"><?= $row['jenis_tipe']; ?></span></td>
                     <td><?= $row['tahun_keluar']; ?></td>
-                    <td class="text-success fw-bold">Rp <?= number_format($row['harga_motor'], 0, ',', '.'); ?></td>
+                    <td class="price-text fw-bold">Rp <?= number_format($row['harga_motor'], 0, ',', '.'); ?></td>
                     <td>
-                        <a href="edit_motor.php?id=<?= $row['id_motor']; ?>" class="btn btn-sm btn-warning btn-action">Edit</a>
-                        <a href="hapus_motor.php?id=<?= $row['id_motor']; ?>" class="btn btn-sm btn-danger btn-action" onclick="return confirm('Scrap this unit?')">Hapus</a>
+                        <div class="btn-group">
+                            <a href="edit_motor.php?id=<?= $row['id_motor']; ?>" class="btn btn-sm btn-outline-warning btn-action">Modify</a>
+                            <a href="hapus_motor.php?id=<?= $row['id_motor']; ?>" class="btn btn-sm btn-outline-danger btn-action ms-2" onclick="return confirm('Erase this unit from memory?')">Scrap</a>
+                        </div>
                     </td>
                 </tr>
                 <?php endwhile; ?>
@@ -141,7 +196,11 @@ $result = mysqli_query($conn, $query);
         </table>
     </div>
 
-    <a href="logout.php" class="back-link"><i class="bi bi-box-arrow-left"></i> Logout (Land the Plane)</a>
+    <div class="mt-4 pt-3 border-top border-secondary">
+        <a href="logout.php" class="logout-link">
+            <i class="bi bi-power me-2"></i> Terminate Session (Logout)
+        </a>
+    </div>
 </div>
 
 </body>
